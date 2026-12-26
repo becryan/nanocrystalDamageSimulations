@@ -71,9 +71,10 @@ F_N = fftshift(fft2(rho_N))
 F_O = fftshift(fft2(rho_O))
 F_S = fftshift(fft2(rho_S))
 
-# build q-grid consistent with FFT spacing
-qx = np.fft.fftfreq(NGRID, d=dx)
-qy = np.fft.fftfreq(NGRID, d=dy)
+# build q-grid consistent with FFT spacing.
+# fftshift so q=0 is at the centre, matching the fftshift'ed structure factors
+qx = np.fft.fftshift(np.fft.fftfreq(NGRID, d=dx))
+qy = np.fft.fftshift(np.fft.fftfreq(NGRID, d=dy))
 qx, qy = np.meshgrid(qx, qy)
 radial_q = np.sqrt(qx**2 + qy**2)
 
