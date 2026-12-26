@@ -42,7 +42,7 @@ def slater2(p1s, p2):
     n1 = p1s
     n2 = p2
     # second shell
-    sum2 = 0.35 * (n2 - 1) + 0.85 * n1
+    sum2 = 0.35 * max(n2 - 1, 0) + 0.85 * n1
     s = sum2
     return s
 
@@ -67,7 +67,7 @@ def slater3(p1s, p2, p3):
     n2 = p2
     n3 = p3
 
-    s = 0.35 * (n3 - 1) + 0.85 * (n1 + n2)
+    s = 0.35 * max(n3 - 1, 0) + 0.85 * (n1 + n2)
 
     return s
 
