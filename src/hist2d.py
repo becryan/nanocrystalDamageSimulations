@@ -4,10 +4,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 
-def joint_hist(I_ideal, I_obs, bins=200):
-    """2D joint histogram of log(I_ideal) against log(I_obs)."""
-    x = np.log(np.asarray(I_ideal).flatten() + 1e-12)
-    y = np.log(np.asarray(I_obs).flatten() + 1e-12)
+def joint_hist(I_ideal, I_obs, bins=200, floor=1e-12):
+    """2D joint histogram of log(I_ideal) against log(I_obs).
+
+    `floor` is added before the log. Use 1e-12 for noise-free intensities and
+    about 1 for photon counts, so empty pixels do not dominate the histogram.
+    """
+    x = np.log(np.asarray(I_ideal).flatten() + floor)
+    y = np.log(np.asarray(I_obs).flatten() + floor)
     return np.histogram2d(x, y, bins=bins)
 
 
@@ -84,6 +88,110 @@ def wilson_fit(intensity, radial_q, nshells=30):
     return q2, ln_i, slope, intercept
 
 
+def log_ratio_stats(I_ideal, I_obs, floor=1e-12):
+    """Mean and std of log((I_obs + floor) / (I_ideal + floor)) over pixels.
+
+    The width (std) is how far the joint histogram spreads about the
+    diagonal. Electronic damage acts like a near-uniform scale factor and
+    gives a small width; disorder moves intensity between pixels and gives a
+    large one. Compare against a noise-only baseline (ideal vs a second
+    noisy copy of itself), because counting noise also widens the cloud.
+    Use floor ~ 1 for photon counts.
+
+    Returns:
+        mean, std
+    """
+    d = np.log(
+        (np.asarray(I_obs).ravel() + floor) / (np.asarray(I_ideal).ravel() + floor)
+    )
+    return d.mean(), d.std()
+
+
+def bragg_fraction(intensity, top_frac=0.01):
+    """Fraction of the total intensity in the brightest `top_frac` of pixels.
+
+    A rough Bragg-versus-diffuse measure: disorder moves intensity from the
+    peaks into the diffuse background and lowers it, electronic damage
+    leaves it almost unchanged.
+    """
+    flat = np.sort(np.asarray(intensity).ravel())[::-1]
+    k = max(1, int(len(flat) * top_frac))
+    return flat[:k].sum() / flat.sum()
+
+
+def regression_slope(I_ideal, I_obs, floor=1e-12):
+    """Slope of log(I_obs) regressed on log(I_ideal).
+
+    1 means the cloud is parallel to the diagonal (a scale factor, as in
+    electronic damage). Below 1 the pixel-by-pixel relationship has been
+    scrambled, as by strain or positional disorder. Counting noise also
+    lowers it, so compare against a noise-only control.
+    """
+    x = np.log(np.asarray(I_ideal).ravel() + floor)
+    y = np.log(np.asarray(I_obs).ravel() + floor)
+    return np.cov(x, y)[0, 1] / x.var(ddof=1)
+
+
+def marginal_ks(I_ideal, I_obs):
+    """Kolmogorov-Smirnov distance between the two intensity distributions.
+
+    Compares the distributions of pixel intensities without pairing pixels,
+    so it needs no alignment between the ideal and observed patterns.
+    0 means identical distributions, 1 means disjoint.
+    """
+    a = np.sort(np.asarray(I_ideal).ravel())
+    b = np.sort(np.asarray(I_obs).ravel())
+    grid = np.concatenate([a, b])
+    cdf_a = np.searchsorted(a, grid, side="right") / len(a)
+    cdf_b = np.searchsorted(b, grid, side="right") / len(b)
+    return float(np.abs(cdf_a - cdf_b).max())
+
+
+def dim_bright_log_ratio(I_ideal, I_obs, floor=1e-12, bright_frac=0.01):
+    """Mean log(I_obs / I_ideal) for the dim half and the brightest pixels.
+
+    Pixels are ranked by the ideal intensity. Electronic damage lowers both
+    groups with the same sign; strain and disorder move intensity out of the
+    bright pixels into the dim ones, so the two values have opposite signs.
+    The bright value also grows steadily with severity in all three.
+
+    Returns:
+        dim, bright
+    """
+    ideal = np.asarray(I_ideal).ravel()
+    d = np.log((np.asarray(I_obs).ravel() + floor) / (ideal + floor))
+    order = np.argsort(ideal)
+    n = len(order)
+    k = max(1, int(n * bright_frac))
+    return d[order[: n // 2]].mean(), d[order[-k:]].mean()
+
+
+def mutual_information(H):
+    """Mutual information (nats) and marginal entropy of a joint histogram.
+
+    Args:
+        H: 2D histogram of counts (rows = ideal, columns = observed), as from
+            np.histogram2d with the ideal on the first axis.
+
+    Returns:
+        mi: mutual information I(ideal; observed).
+        h_ideal: entropy of the ideal marginal, the maximum mi can reach, so
+            mi / h_ideal is the fraction of the ideal intensity information
+            the observed pattern retains.
+
+    The estimate is biased upwards for finite samples and bins, so compare
+    cases against a noise-only control, not against zero.
+    """
+    p = np.asarray(H, dtype=float)
+    p = p / p.sum()
+    px = p.sum(axis=1, keepdims=True)
+    py = p.sum(axis=0, keepdims=True)
+    nz = p > 0
+    mi = float((p[nz] * np.log(p[nz] / (px @ py)[nz])).sum())
+    h_ideal = float(-(px[px > 0] * np.log(px[px > 0])).sum())
+    return mi, h_ideal
+
+
 def main():
     p = argparse.ArgumentParser(description="Compare ideal and observed patterns")
     p.add_argument("--ideal", default="ideal.npy", help="Ideal intensity .npy")
@@ -110,6 +218,20 @@ def main():
     print(f"Wilson slope ideal:    {slope_i:.4g}  (B = {-2 * slope_i:.4g} A^2)")
     print(f"Wilson slope observed: {slope_o:.4g}  (B = {-2 * slope_o:.4g} A^2)")
     print(f"Delta slope (obs - ideal): {slope_o - slope_i:.4g}")
+    mi, h_ideal = mutual_information(H)
+    print(f"Mutual information: {mi:.3g} nats ({mi / h_ideal:.1%} of ideal entropy)")
+    print(
+        f"Regression slope (log obs on log ideal): {regression_slope(I_ideal, I_obs):.3f}"
+    )
+    print(f"Marginal KS distance: {marginal_ks(I_ideal, I_obs):.3f}")
+    dim, bright = dim_bright_log_ratio(I_ideal, I_obs)
+    print(f"log(I_obs/I_ideal): dim half {dim:.3g}, brightest 1% {bright:.3g}")
+    mean_lr, std_lr = log_ratio_stats(I_ideal, I_obs)
+    print(f"log(I_obs/I_ideal): mean {mean_lr:.3g}, std {std_lr:.3g}")
+    print(
+        f"Bragg fraction (top 1% of pixels): ideal {bragg_fraction(I_ideal):.3f}, "
+        f"observed {bragg_fraction(I_obs):.3f}"
+    )
 
     fig, ax = plt.subplots(1, 3, figsize=(16, 5))
 

@@ -24,7 +24,7 @@ NEUTRAL_OCCUPANCY = {
 }
 
 
-def simulate_diffraction(crystal, dims=2, NGRID=256, occupancy=None):
+def simulate_diffraction(crystal, dims=2, NGRID=256, occupancy=None, extent=None):
     """Simulate the diffraction pattern of a crystal.
 
     Args:
@@ -36,6 +36,11 @@ def simulate_diffraction(crystal, dims=2, NGRID=256, occupancy=None):
             ints.
         occupancy: optional dict {Z: (p1s, p2, p3)} overriding the neutral
             electron occupancies, to simulate electronic damage.
+        extent: optional (lo, span), each of length `dims`, giving the fixed
+            real-space box the grid covers. By default the box is the
+            crystal's own bounding box, so the q scale changes with the
+            crystal and strain is partly absorbed by the grid. Pass the same
+            extent for every crystal you want to compare. Atoms outside the box are clipped into the edge pixels.
 
     Returns:
         intensity: |F|^2 on the grid.
@@ -60,9 +65,12 @@ def simulate_diffraction(crystal, dims=2, NGRID=256, occupancy=None):
     if missing:
         raise ValueError(f"No electron occupancy for atomic numbers {missing}")
 
-    # real-space grid spanning the crystal
-    lo = coords.min(axis=0)
-    span = coords.max(axis=0) - lo
+    # real-space grid spanning the crystal, or the fixed extent if given
+    if extent is None:
+        lo = coords.min(axis=0)
+        span = coords.max(axis=0) - lo
+    else:
+        lo, span = (np.asarray(e, dtype=float) for e in extent)
     step = np.where(span > 0, span / np.array(shape), 1.0)
     idx = np.clip(((coords - lo) / step).astype(int), 0, np.array(shape) - 1)
 
