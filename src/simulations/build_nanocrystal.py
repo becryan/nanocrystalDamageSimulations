@@ -26,6 +26,21 @@ added if needed.
 """
 
 import numpy as np
+from utils import pdbreadatom
+
+# Atomic numbers of the elements the form-factor model supports
+ELEMENT_Z = {"C": 6, "N": 7, "O": 8, "S": 16}
+
+
+def _atomic_numbers(elements):
+    """Map element symbols to atomic numbers, rejecting unsupported ones."""
+    elements = np.asarray(elements)
+    unknown = sorted(set(elements) - set(ELEMENT_Z))
+    if unknown:
+        raise ValueError(
+            f"Unsupported elements {unknown}; supported: {sorted(ELEMENT_Z)}"
+        )
+    return np.array([ELEMENT_Z[e] for e in elements], dtype=int)
 
 
 def build_newcrystal(x, y, charge, ncell, a=39.0, b=35.0, centered=True):
@@ -109,3 +124,29 @@ def build_newcrystal_3d(x, y, z, charge, ncell, a=39.0, b=35.0, c=50.0, centered
         [newcoords[:, 0], newcoords[:, 1], newcoords[:, 2], newZ]
     )
     return newcrystal
+
+
+def crystal_from_pdb_2d(pdbfile, ncell, a=39.0, b=35.0, centered=True):
+    """Read a PDB file and build a 2D crystal, returned as [x, y, Z] rows."""
+    protein = pdbreadatom(pdbfile)
+    Z = _atomic_numbers(protein["element"])
+    return build_newcrystal(
+        protein["x"], protein["y"], Z, ncell, a=a, b=b, centered=centered
+    )
+
+
+def crystal_from_pdb_3d(pdbfile, ncell, a=39.0, b=35.0, c=50.0, centered=True):
+    """Read a PDB file and build a 3D crystal, returned as [x, y, z, Z] rows."""
+    protein = pdbreadatom(pdbfile)
+    Z = _atomic_numbers(protein["element"])
+    return build_newcrystal_3d(
+        protein["x"],
+        protein["y"],
+        protein["z"],
+        Z,
+        ncell,
+        a=a,
+        b=b,
+        c=c,
+        centered=centered,
+    )

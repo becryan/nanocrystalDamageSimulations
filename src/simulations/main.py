@@ -10,8 +10,8 @@ Main -- pipeline file to :
 
 from build_nanocrystal import crystal_from_pdb_2d, crystal_from_pdb_3d
 from utils import plot_crystal_2d, plot_crystal_3d, plot_diffraction
-from fqdam import simulate_diffraction
-import matplotlib.plt as plt
+from nanocrystal_sim import simulate_diffraction
+import matplotlib.pyplot as plt
 from pathlib import Path
 
 import argparse
@@ -24,7 +24,7 @@ def main():
         description="Generate and output nanocrystal diffraction patterns"
     )
 
-    p.add_argument("--pdbname", type=Path, default="1JA6", help="Path to pdb file")
+    p.add_argument("--pdbname", type=Path, default="1JA6.pdb", help="Path to pdb file")
 
     p.add_argument(
         "--plot", type=bool, default=False, help="True/false plot during simulation"

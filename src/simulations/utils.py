@@ -111,3 +111,30 @@ def sample_atoms(crystal, n_samples, seed=None):
     rng = np.random.default_rng(seed)
     indices = rng.choice(crystal.shape[0], size=n_samples, replace=False)
     return crystal[indices]
+
+
+def plot_diffraction(intensity, dims=2):
+    """Plot a simulated diffraction pattern (sqrt of intensity).
+
+    For 3D data the central slice perpendicular to the last axis is shown.
+    Array axes are (x, y[, z]), so the image is transposed to put x
+    horizontal.
+    """
+    intensity = np.asarray(intensity)
+    if dims == 3:
+        image = intensity[:, :, intensity.shape[2] // 2]
+        title = "Diffraction pattern (central qz slice)"
+    elif dims == 2:
+        image = intensity
+        title = "Diffraction pattern"
+    else:
+        raise ValueError("dims must be 2 or 3")
+
+    plt.figure(figsize=(7, 6))
+    plt.imshow(np.sqrt(image).T, origin="lower", cmap="viridis")
+    plt.colorbar(label="sqrt(I)")
+    plt.xlabel("qx (pixels)")
+    plt.ylabel("qy (pixels)")
+    plt.title(title)
+    plt.tight_layout()
+    plt.show()
