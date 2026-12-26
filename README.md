@@ -3,7 +3,10 @@ Bits and pieces used for simulating or dealing with problems to do with Electron
 
 # Python Virtual Environment Setup
 
-`./venv/bin/activate`
-`pip install -r requirements.txt`
+```
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
 
 

@@ -26,14 +26,17 @@ form factor is the weighted sum:
 
 
 def slater2(p1s, p2):
-    """_summary_
+    """Slater shielding constant for a 2s/2p electron.
+
+    Electrons in the same (n=2) shell shield by 0.35 each (excluding the
+    electron itself); electrons in the 1s shell shield by 0.85 each.
 
     Args:
-        p1s (int): number of electrons in p1s orbital
-        p2 (int): number of electrons in p2s orbital
+        p1s (int): number of electrons in the 1s orbital
+        p2 (int): number of electrons in the 2s/2p shell
 
     Returns:
-        _float_: Shielding constant calculated
+        float: Shielding constant S, so that Z_eff = Z - S
     """
     # first shell
     n1 = p1s
@@ -45,15 +48,19 @@ def slater2(p1s, p2):
 
 
 def slater3(p1s, p2, p3):
-    """_summary_
+    """Slater shielding constant for a 3s/3p electron.
+
+    Electrons in the same (n=3) shell shield by 0.35 each (excluding the
+    electron itself); electrons in the 1s and 2s/2p shells shield by 0.85
+    each.
 
     Args:
-        p1s (int): number of electrons in p1s orbital
-        p2 (int): number of electrons in p2s orbital
-        p3 (int): number of electrons in p3 orbital
+        p1s (int): number of electrons in the 1s orbital
+        p2 (int): number of electrons in the 2s/2p shell
+        p3 (int): number of electrons in the 3s/3p shell
 
     Returns:
-        _float_: Shielding constant
+        float: Shielding constant S, so that Z_eff = Z - S
     """
 
     n1 = p1s
